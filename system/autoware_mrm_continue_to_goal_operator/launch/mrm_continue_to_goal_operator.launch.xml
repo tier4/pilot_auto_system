@@ -1,0 +1,24 @@
+<launch>
+  <include file="$(find-pkg-share autoware_agnocast_wrapper)/launch/agnocast_env.launch.xml"/>
+
+  <arg name="config" default="$(find-pkg-share autoware_mrm_continue_to_goal_operator)/config/mrm_continue_to_goal_operator.param.yaml"/>
+  <arg name="driving_mode_request_topic" default="/system/driving_mode/request"/>
+  <arg name="driving_mode_info_topic" default="/system/driving_mode/info"/>
+  <arg name="route_state_topic" default="/api/routing/state"/>
+  <arg name="operation_mode_state_topic" default="/system/operation_mode/state"/>
+  <arg name="mrm_state_topic" default="/system/driving_mode/mrm_state"/>
+  <arg name="driving_mode_active_topic" default="/system/driving_mode/active"/>
+  <arg name="change_operation_mode_service" default="/system/operation_mode/change_operation_mode"/>
+
+  <node pkg="autoware_mrm_continue_to_goal_operator" exec="autoware_mrm_continue_to_goal_operator_node" name="mrm_continue_to_goal_operator" output="screen">
+    <env name="LD_PRELOAD" value="$(var ld_preload_value)"/>
+    <param from="$(var config)"/>
+    <remap from="~/input/driving_mode_request" to="$(var driving_mode_request_topic)"/>
+    <remap from="~/input/driving_mode_info" to="$(var driving_mode_info_topic)"/>
+    <remap from="~/input/route_state" to="$(var route_state_topic)"/>
+    <remap from="~/input/operation_mode_state" to="$(var operation_mode_state_topic)"/>
+    <remap from="~/output/mrm_state" to="$(var mrm_state_topic)"/>
+    <remap from="~/output/driving_mode_active" to="$(var driving_mode_active_topic)"/>
+    <remap from="~/change_operation_mode" to="$(var change_operation_mode_service)"/>
+  </node>
+</launch>
