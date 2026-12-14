@@ -34,6 +34,7 @@ TEST(Judge, NoFlagIsFault)
   const auto result = judge.update(0.0);
   EXPECT_FALSE(result.sub_ecu_healthy);
   EXPECT_FALSE(result.continue_to_goal);
+  EXPECT_FALSE(result.continue_to_goal_available);
 }
 
 TEST(Judge, HealthyWhileFlagIsTrueAndFresh)
@@ -43,6 +44,8 @@ TEST(Judge, HealthyWhileFlagIsTrueAndFresh)
   const auto result = judge.update(10.5);
   EXPECT_TRUE(result.sub_ecu_healthy);
   EXPECT_FALSE(result.continue_to_goal);
+  // OK in normal operation: no error is reported while the Sub ECU is healthy.
+  EXPECT_TRUE(result.continue_to_goal_available);
 }
 
 TEST(Judge, FlagFalseIsFault)
@@ -70,6 +73,7 @@ TEST(Judge, ContinueWhenGoalIsNear)
   const auto result = judge.update(10.5);
   EXPECT_FALSE(result.sub_ecu_healthy);
   EXPECT_TRUE(result.continue_to_goal);
+  EXPECT_TRUE(result.continue_to_goal_available);
 }
 
 TEST(Judge, ContinueAtThreshold)
@@ -87,7 +91,9 @@ TEST(Judge, StopWhenGoalIsFar)
   judge.on_route_status(RouteStatus::kSet);
   judge.on_remaining_distance(10.0, 5000.1);
   judge.on_sub_ecu_flag(10.0, false);
-  EXPECT_FALSE(judge.update(10.0).continue_to_goal);
+  const auto result = judge.update(10.0);
+  EXPECT_FALSE(result.continue_to_goal);
+  EXPECT_FALSE(result.continue_to_goal_available);
 }
 
 TEST(Judge, StopWithoutRoute)
@@ -96,7 +102,9 @@ TEST(Judge, StopWithoutRoute)
   judge.on_route_status(RouteStatus::kUnset);
   judge.on_remaining_distance(10.0, 100.0);
   judge.on_sub_ecu_flag(10.0, false);
-  EXPECT_FALSE(judge.update(10.0).continue_to_goal);
+  const auto result = judge.update(10.0);
+  EXPECT_FALSE(result.continue_to_goal);
+  EXPECT_FALSE(result.continue_to_goal_available);
 }
 
 TEST(Judge, StopWithStaleDistance)
@@ -128,13 +136,34 @@ TEST(Judge, DecisionResetsOnRecovery)
   judge.on_route_status(RouteStatus::kSet);
   judge.on_remaining_distance(10.0, 9000.0);
   judge.on_sub_ecu_flag(10.0, false);
-  EXPECT_FALSE(judge.update(10.0).continue_to_goal);
+  const auto faulty = judge.update(10.0);
+  EXPECT_FALSE(faulty.continue_to_goal);
+  EXPECT_FALSE(faulty.continue_to_goal_available);
 
   judge.on_sub_ecu_flag(11.0, true);
-  EXPECT_TRUE(judge.update(11.0).sub_ecu_healthy);
+  const auto recovered = judge.update(11.0);
+  EXPECT_TRUE(recovered.sub_ecu_healthy);
+  // The stop decision is released on recovery.
+  EXPECT_TRUE(recovered.continue_to_goal_available);
 
   // A new fault takes a new decision.
   judge.on_remaining_distance(12.0, 100.0);
   judge.on_sub_ecu_flag(12.0, false);
   EXPECT_TRUE(judge.update(12.0).continue_to_goal);
+}
+
+TEST(Judge, ContinueStaysAvailableAfterRecovery)
+{
+  // A Sub ECU that recovers on the way to the goal keeps the continue-to-goal MRM available, so
+  // the vehicle keeps driving when it cannot return to autonomous driving.
+  Judge judge(make_param());
+  judge.on_route_status(RouteStatus::kSet);
+  judge.on_remaining_distance(10.0, 100.0);
+  judge.on_sub_ecu_flag(10.0, false);
+  EXPECT_TRUE(judge.update(10.0).continue_to_goal_available);
+
+  judge.on_sub_ecu_flag(11.0, true);
+  const auto result = judge.update(11.0);
+  EXPECT_TRUE(result.sub_ecu_healthy);
+  EXPECT_TRUE(result.continue_to_goal_available);
 }

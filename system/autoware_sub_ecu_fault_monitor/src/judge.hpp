@@ -36,6 +36,9 @@ struct JudgeResult
   bool sub_ecu_healthy;
   // True while the Sub ECU is faulty and the decision taken at the fault was "continue to goal".
   bool continue_to_goal;
+  // False only while the Sub ECU is faulty and the decision taken at the fault was "stop".
+  // This is OK in normal operation, so that the diagnostics report an error only when one exists.
+  bool continue_to_goal_available;
   std::string sub_ecu_message;
   std::string continue_to_goal_message;
 };
