@@ -1,0 +1,10 @@
+/**:
+  ros__parameters:
+    # Name of the driving mode managed by this node. It must match the name in driving_mode_manager.
+    mode_name: main_ecu_continue_to_goal
+
+    # [s] Interval of the stop operation mode request after arriving at the goal.
+    stop_request_interval: 1.0
+
+    # [Hz] Rate of the state publication.
+    rate: 10.0
