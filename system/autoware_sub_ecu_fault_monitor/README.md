@@ -7,7 +7,13 @@ When the Sub ECU becomes faulty, it decides once whether the vehicle may keep dr
 The result is published as diagnostics, and the diagnostic graph turns it into the availability of the driving modes.
 
 - `sub_ecu_healthy` is linked to the `autonomous` mode. A Sub ECU fault makes `autonomous` unavailable, so the vehicle cannot engage or stay in `autonomous` until the Sub ECU recovers.
-- `continue_to_goal_condition` is linked to the `main_ecu_continue_to_goal` MRM. It is OK only while the Sub ECU is faulty and the remaining distance at the fault was within `goal_distance_threshold`.
+- `continue_to_goal_available` is linked to the `main_ecu_continue_to_goal` MRM. It is ERROR only while the Sub ECU is faulty and the decision at the fault was "stop", so it reports an error only when one exists. It is OK in normal operation, and the decision logic plugin selects `main_ecu_continue_to_goal` only from `autonomous` or `main_ecu_continue_to_goal` itself, so the MRM is entered only on a Sub ECU fault.
+
+| Sub ECU | Decision at the fault | `sub_ecu_healthy` | `continue_to_goal_available` |
+| ------- | --------------------- | ----------------- | ---------------------------- |
+| healthy | -                     | OK                | OK                           |
+| faulty  | continue to goal      | ERROR             | OK                           |
+| faulty  | stop                  | ERROR             | ERROR                        |
 
 ## Sub ECU fault
 
@@ -43,13 +49,13 @@ The decision is taken at the moment the Sub ECU becomes faulty, and is not taken
 
 | Name           | Type                                    | Description                                                       |
 | -------------- | --------------------------------------- | ----------------------------------------------------------------- |
-| `/diagnostics` | `diagnostic_msgs/msg/DiagnosticArray`   | `sub_ecu_healthy` and `continue_to_goal_condition` (ERROR if not) |
+| `/diagnostics` | `diagnostic_msgs/msg/DiagnosticArray`   | `sub_ecu_healthy` and `continue_to_goal_available` |
 
 ## Parameters
 
 | Name                      | Type   | Default | Description                                                              |
 | ------------------------- | ------ | ------- | ------------------------------------------------------------------------ |
-| `enable_sub_ecu_monitoring` | bool | true  | Set false without a Sub ECU. Then `sub_ecu_healthy` is always OK and `continue_to_goal_condition` is always ERROR |
+| `enable_sub_ecu_monitoring` | bool | true  | Set false without a Sub ECU. Then `sub_ecu_healthy` and `continue_to_goal_available` are always OK |
 | `sub_ecu_mode_id`         | int    | 4002    | Sub ECU mode whose availability tells whether the Sub ECU is healthy     |
 | `goal_distance_threshold` | double | 5000.0  | \[m\] Continue to the goal when the remaining distance is at most this   |
 | `sub_ecu_timeout`         | double | 1.0     | \[s\] Timeout of the Sub ECU flag                                        |

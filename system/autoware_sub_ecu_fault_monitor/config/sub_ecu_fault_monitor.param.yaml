@@ -1,7 +1,7 @@
 /**:
   ros__parameters:
     # Set false where no Sub ECU exists (non-redundant configuration). Then sub_ecu_healthy is
-    # always OK and continue_to_goal_condition is always ERROR.
+    # always OK and continue_to_goal_available is always OK.
     enable_sub_ecu_monitoring: true
 
     # Mode of the Sub ECU whose availability tells whether the Sub ECU is healthy.
