@@ -88,7 +88,8 @@ JudgeResult Judge::update(double now)
     decision_.reset();
     decision_message_.clear();
     result.continue_to_goal = false;
-    result.continue_to_goal_message = "inactive: Sub ECU is healthy";
+    result.continue_to_goal_available = true;
+    result.continue_to_goal_message = "Sub ECU is healthy";
     return result;
   }
 
@@ -96,6 +97,7 @@ JudgeResult Judge::update(double now)
     decide(now);
   }
   result.continue_to_goal = decision_.value();
+  result.continue_to_goal_available = result.continue_to_goal;
   result.continue_to_goal_message =
     (result.continue_to_goal ? "continue to goal: " : "stop: ") + decision_message_;
   return result;

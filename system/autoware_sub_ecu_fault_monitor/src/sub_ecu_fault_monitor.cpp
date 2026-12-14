@@ -60,7 +60,7 @@ SubEcuFaultMonitor::SubEcuFaultMonitor(const rclcpp::NodeOptions & options)
 
   diag_.setHardwareID("none");
   diag_.add("sub_ecu_healthy", this, &SubEcuFaultMonitor::diagnose_sub_ecu_healthy);
-  diag_.add("continue_to_goal_condition", this, &SubEcuFaultMonitor::diagnose_continue_to_goal);
+  diag_.add("continue_to_goal_available", this, &SubEcuFaultMonitor::diagnose_continue_to_goal);
 
   // The Sub ECU publishes this topic from several nodes, each with its own mode items, so a
   // message may not contain the monitored mode. Keep a deep queue so that none of them is dropped.
@@ -109,12 +109,13 @@ void SubEcuFaultMonitor::on_timer()
 {
   std::lock_guard<std::mutex> lock(mutex_);
   if (!enable_sub_ecu_monitoring_) {
-    // Without a Sub ECU (non-redundant configuration), never block autonomous driving and never
-    // select the continue-to-goal MRM.
+    // Without a Sub ECU (non-redundant configuration), never block autonomous driving. The
+    // continue-to-goal MRM is never selected either, since the Sub ECU is never faulty.
     result_.sub_ecu_healthy = true;
     result_.continue_to_goal = false;
+    result_.continue_to_goal_available = true;
     result_.sub_ecu_message = "Sub ECU monitoring is disabled";
-    result_.continue_to_goal_message = "inactive: Sub ECU monitoring is disabled";
+    result_.continue_to_goal_message = "Sub ECU monitoring is disabled";
     return;
   }
 
@@ -146,7 +147,8 @@ void SubEcuFaultMonitor::diagnose_continue_to_goal(
 {
   using diagnostic_msgs::msg::DiagnosticStatus;
   std::lock_guard<std::mutex> lock(mutex_);
-  const auto level = result_.continue_to_goal ? DiagnosticStatus::OK : DiagnosticStatus::ERROR;
+  const auto level =
+    result_.continue_to_goal_available ? DiagnosticStatus::OK : DiagnosticStatus::ERROR;
   stat.summary(level, result_.continue_to_goal_message);
 }
 
