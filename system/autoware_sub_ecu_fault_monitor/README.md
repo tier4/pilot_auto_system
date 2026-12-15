@@ -35,6 +35,13 @@ The decision is taken at the moment the Sub ECU becomes faulty, and is not taken
 | `SET`       | older than `distance_timeout`          | stop             |
 | other       | any                                    | stop             |
 
+## Limit of the distance traveled after the fault
+
+While continuing to the goal, the node counts the distance traveled after the fault by integrating the vehicle velocity.
+The decision turns to "stop" when the distance exceeds `max_travel_distance`, so the vehicle never drives farther than this with a faulty Sub ECU, even when the route changes after the fault.
+It also turns to "stop" when the velocity is not received for `velocity_timeout`, since the distance cannot be counted.
+Like the decision at the fault, this is kept until the Sub ECU recovers.
+
 ## Interface
 
 ### Input
@@ -44,6 +51,7 @@ The decision is taken at the moment the Sub ECU becomes faulty, and is not taken
 | `~/input/sub_ecu_driving_mode_available` | `tier4_system_msgs/msg/DrivingModeFlag`            | Driving mode availability of the Sub ECU    |
 | `~/input/route_state`                    | `autoware_adapi_v1_msgs/msg/RouteState`            | Route state (reliable, transient local)     |
 | `~/input/remaining_distance`             | `autoware_internal_debug_msgs/msg/Float64Stamped`  | Remaining route distance to the goal \[m\]  |
+| `~/input/velocity`                       | `autoware_vehicle_msgs/msg/VelocityReport`         | Vehicle velocity, to count the distance traveled |
 
 ### Output
 
@@ -60,4 +68,6 @@ The decision is taken at the moment the Sub ECU becomes faulty, and is not taken
 | `goal_distance_threshold` | double | 5000.0  | \[m\] Continue to the goal when the remaining distance is at most this   |
 | `sub_ecu_timeout`         | double | 1.0     | \[s\] Timeout of the Sub ECU flag                                        |
 | `distance_timeout`        | double | 3.0     | \[s\] The remaining distance is ignored when older than this             |
+| `max_travel_distance`     | double | 5000.0  | \[m\] Stop continuing when the distance traveled after the fault exceeds this |
+| `velocity_timeout`        | double | 1.0     | \[s\] Stop continuing when the velocity is not received for this time  |
 | `rate`                    | double | 10.0    | \[Hz\] Rate of the decision                                              |

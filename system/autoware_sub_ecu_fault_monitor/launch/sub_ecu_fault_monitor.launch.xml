@@ -6,6 +6,7 @@
   <arg name="sub_ecu_driving_mode_available_topic" default="/sub/system/driving_mode/available"/>
   <arg name="route_state_topic" default="/api/routing/state"/>
   <arg name="remaining_distance_topic" default="/tier4_api/utils/path_distance_calculator/distance"/>
+  <arg name="velocity_topic" default="/vehicle/status/velocity_status"/>
 
   <node pkg="autoware_sub_ecu_fault_monitor" exec="autoware_sub_ecu_fault_monitor_node" name="sub_ecu_fault_monitor" output="screen">
     <env name="LD_PRELOAD" value="$(var ld_preload_value)"/>
@@ -14,5 +15,6 @@
     <remap from="~/input/sub_ecu_driving_mode_available" to="$(var sub_ecu_driving_mode_available_topic)"/>
     <remap from="~/input/route_state" to="$(var route_state_topic)"/>
     <remap from="~/input/remaining_distance" to="$(var remaining_distance_topic)"/>
+    <remap from="~/input/velocity" to="$(var velocity_topic)"/>
   </node>
 </launch>

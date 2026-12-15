@@ -24,7 +24,15 @@ namespace
 {
 JudgeParam make_param()
 {
-  return JudgeParam{5000.0, 1.0, 3.0};
+  return JudgeParam{5000.0, 1.0, 3.0, 5000.0, 1.0};
+}
+
+// Reports the velocity every 0.1 s from begin to end.
+void drive(Judge & judge, double begin, double end, double velocity)
+{
+  for (int i = 0; begin + 0.1 * i <= end + 1e-9; ++i) {
+    judge.on_velocity(begin + 0.1 * i, velocity);
+  }
 }
 }  // namespace
 
@@ -69,6 +77,7 @@ TEST(Judge, ContinueWhenGoalIsNear)
   judge.on_route_status(RouteStatus::kSet);
   judge.on_sub_ecu_flag(10.0, true);
   judge.on_remaining_distance(10.0, 4999.0);
+  judge.on_velocity(10.5, 0.0);
   judge.on_sub_ecu_flag(10.5, false);
   const auto result = judge.update(10.5);
   EXPECT_FALSE(result.sub_ecu_healthy);
@@ -81,6 +90,7 @@ TEST(Judge, ContinueAtThreshold)
   Judge judge(make_param());
   judge.on_route_status(RouteStatus::kSet);
   judge.on_remaining_distance(10.0, 5000.0);
+  judge.on_velocity(10.0, 0.0);
   judge.on_sub_ecu_flag(10.0, false);
   EXPECT_TRUE(judge.update(10.0).continue_to_goal);
 }
@@ -121,12 +131,14 @@ TEST(Judge, DecisionIsLatchedWhileFaulty)
   Judge judge(make_param());
   judge.on_route_status(RouteStatus::kSet);
   judge.on_remaining_distance(10.0, 100.0);
+  judge.on_velocity(10.0, 0.0);
   judge.on_sub_ecu_flag(10.0, false);
   EXPECT_TRUE(judge.update(10.0).continue_to_goal);
 
   // Later changes do not affect the decision taken at the fault.
   judge.on_remaining_distance(11.0, 9000.0);
   judge.on_route_status(RouteStatus::kArrived);
+  drive(judge, 10.1, 20.0, 0.0);
   EXPECT_TRUE(judge.update(20.0).continue_to_goal);
 }
 
@@ -148,6 +160,7 @@ TEST(Judge, DecisionResetsOnRecovery)
 
   // A new fault takes a new decision.
   judge.on_remaining_distance(12.0, 100.0);
+  judge.on_velocity(12.0, 0.0);
   judge.on_sub_ecu_flag(12.0, false);
   EXPECT_TRUE(judge.update(12.0).continue_to_goal);
 }
@@ -159,6 +172,7 @@ TEST(Judge, ContinueStaysAvailableAfterRecovery)
   Judge judge(make_param());
   judge.on_route_status(RouteStatus::kSet);
   judge.on_remaining_distance(10.0, 100.0);
+  judge.on_velocity(10.0, 0.0);
   judge.on_sub_ecu_flag(10.0, false);
   EXPECT_TRUE(judge.update(10.0).continue_to_goal_available);
 
@@ -166,4 +180,104 @@ TEST(Judge, ContinueStaysAvailableAfterRecovery)
   const auto result = judge.update(11.0);
   EXPECT_TRUE(result.sub_ecu_healthy);
   EXPECT_TRUE(result.continue_to_goal_available);
+}
+
+namespace
+{
+// Sub ECU fault at 10.0 with the goal 100 m ahead, and a travel limit of 100 m.
+Judge make_continuing_judge()
+{
+  auto param = make_param();
+  param.max_travel_distance = 100.0;
+  Judge judge(param);
+  judge.on_route_status(RouteStatus::kSet);
+  judge.on_remaining_distance(10.0, 100.0);
+  judge.on_velocity(10.0, 10.0);
+  judge.on_sub_ecu_flag(10.0, false);
+  return judge;
+}
+}  // namespace
+
+TEST(Judge, ContinueWithinTravelLimit)
+{
+  auto judge = make_continuing_judge();
+  EXPECT_TRUE(judge.update(10.0).continue_to_goal);
+  drive(judge, 10.1, 19.0, 10.0);  // 90 m
+  EXPECT_TRUE(judge.update(19.0).continue_to_goal);
+}
+
+TEST(Judge, StopWhenTravelExceedsLimit)
+{
+  auto judge = make_continuing_judge();
+  EXPECT_TRUE(judge.update(10.0).continue_to_goal);
+  drive(judge, 10.1, 20.5, 10.0);  // 105 m
+  const auto result = judge.update(20.5);
+  EXPECT_FALSE(result.sub_ecu_healthy);
+  EXPECT_FALSE(result.continue_to_goal);
+  EXPECT_FALSE(result.continue_to_goal_available);
+}
+
+TEST(Judge, TravelLimitHoldsAfterRouteChange)
+{
+  // A new route after the fault does not extend the distance the vehicle may travel.
+  auto judge = make_continuing_judge();
+  EXPECT_TRUE(judge.update(10.0).continue_to_goal);
+  judge.on_route_status(RouteStatus::kChanging);
+  judge.on_route_status(RouteStatus::kSet);
+  judge.on_remaining_distance(11.0, 3000.0);
+  drive(judge, 10.1, 20.5, 10.0);  // 105 m
+  EXPECT_FALSE(judge.update(20.5).continue_to_goal);
+}
+
+TEST(Judge, StopIsLatchedAfterTravelLimit)
+{
+  auto judge = make_continuing_judge();
+  EXPECT_TRUE(judge.update(10.0).continue_to_goal);
+  drive(judge, 10.1, 20.5, 10.0);
+  EXPECT_FALSE(judge.update(20.5).continue_to_goal);
+  drive(judge, 20.6, 30.0, 0.0);
+  EXPECT_FALSE(judge.update(30.0).continue_to_goal);
+}
+
+TEST(Judge, ReverseCountsAsTravel)
+{
+  auto judge = make_continuing_judge();
+  EXPECT_TRUE(judge.update(10.0).continue_to_goal);
+  drive(judge, 10.1, 20.5, -10.0);
+  EXPECT_FALSE(judge.update(20.5).continue_to_goal);
+}
+
+TEST(Judge, StopWhenVelocityIsLost)
+{
+  auto judge = make_continuing_judge();
+  EXPECT_TRUE(judge.update(10.0).continue_to_goal);
+  drive(judge, 10.1, 12.0, 10.0);
+  EXPECT_TRUE(judge.update(12.5).continue_to_goal);
+  EXPECT_FALSE(judge.update(13.1).continue_to_goal);
+}
+
+TEST(Judge, StopWithoutVelocityAtFault)
+{
+  Judge judge(make_param());
+  judge.on_route_status(RouteStatus::kSet);
+  judge.on_remaining_distance(10.0, 100.0);
+  judge.on_sub_ecu_flag(10.0, false);
+  EXPECT_FALSE(judge.update(10.0).continue_to_goal);
+}
+
+TEST(Judge, TravelResetsOnRecovery)
+{
+  auto judge = make_continuing_judge();
+  EXPECT_TRUE(judge.update(10.0).continue_to_goal);
+  drive(judge, 10.1, 19.0, 10.0);  // 90 m
+  judge.on_sub_ecu_flag(19.0, true);
+  EXPECT_TRUE(judge.update(19.0).sub_ecu_healthy);
+
+  // A new fault starts counting from zero.
+  judge.on_remaining_distance(19.0, 100.0);
+  judge.on_sub_ecu_flag(19.5, false);
+  drive(judge, 19.1, 19.5, 10.0);
+  EXPECT_TRUE(judge.update(19.5).continue_to_goal);
+  drive(judge, 19.6, 27.5, 10.0);  // 80 m after the new fault
+  EXPECT_TRUE(judge.update(27.5).continue_to_goal);
 }
