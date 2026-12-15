@@ -26,6 +26,8 @@ struct JudgeParam
   double goal_distance_threshold;  // [m]
   double sub_ecu_timeout;          // [s]
   double distance_timeout;         // [s]
+  double max_travel_distance;      // [m] Limit of the distance traveled after the Sub ECU fault.
+  double velocity_timeout;         // [s]
 };
 
 enum class RouteStatus { kUnknown, kUnset, kSet, kArrived, kChanging };
@@ -45,6 +47,8 @@ struct JudgeResult
 
 /// Decides whether the Sub ECU is healthy and, at the moment it becomes faulty, whether the
 /// vehicle may continue to the goal. The decision is latched until the Sub ECU recovers.
+/// While continuing, the distance traveled after the fault is counted from the vehicle velocity,
+/// and the decision turns to "stop" when it exceeds max_travel_distance or the velocity is lost.
 /// Times are given in seconds of a single monotonic clock chosen by the caller.
 class Judge
 {
@@ -54,6 +58,7 @@ public:
   void on_sub_ecu_flag(double now, bool flag);
   void on_route_status(RouteStatus status);
   void on_remaining_distance(double now, double distance);
+  void on_velocity(double now, double velocity);
 
   JudgeResult update(double now);
 
@@ -64,6 +69,10 @@ private:
   RouteStatus route_status_ = RouteStatus::kUnknown;
   std::optional<double> distance_stamp_;
   double distance_ = 0.0;
+  std::optional<double> velocity_stamp_;
+  double velocity_ = 0.0;
+  // Distance traveled while continuing to the goal after the Sub ECU fault.
+  double traveled_ = 0.0;
 
   // Decision latched at the moment the Sub ECU became faulty. Empty while the Sub ECU is healthy.
   std::optional<bool> decision_;
@@ -71,6 +80,8 @@ private:
 
   bool is_sub_ecu_healthy(double now, std::string & message) const;
   void decide(double now);
+  bool is_continuing() const;
+  void check_travel(double now);
 };
 
 }  // namespace autoware::sub_ecu_fault_monitor

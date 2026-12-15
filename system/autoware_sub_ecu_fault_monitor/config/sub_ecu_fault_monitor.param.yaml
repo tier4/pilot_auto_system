@@ -17,5 +17,13 @@
     # [s] The remaining distance is ignored when it is older than this.
     distance_timeout: 3.0
 
+    # [m] Stop continuing to the goal when the distance traveled after the Sub ECU fault exceeds this.
+    # This bounds the distance even when the route changes after the fault.
+    max_travel_distance: 5000.0
+
+    # [s] Stop continuing to the goal when the velocity is not received for this time, since the
+    # distance traveled cannot be counted.
+    velocity_timeout: 1.0
+
     # [Hz] Rate of the decision.
     rate: 10.0
