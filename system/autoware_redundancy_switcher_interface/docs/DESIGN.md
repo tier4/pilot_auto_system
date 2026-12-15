@@ -371,17 +371,24 @@ The summary level is the **worst** level across all four fields.
 
 **switcher_signals:**
 
-| Condition                      | Level | Summary message                                                |
-| ------------------------------ | ----- | -------------------------------------------------------------- |
-| `nullopt` (no data received)   | WARN  | `"Startup not yet complete: awaiting switcher data"`           |
-| `is_faulted`                   | ERROR | `"Switcher fault: <annotation>"`                               |
-| `is_self_interrupted`          | WARN  | `"Self-interruption occurred: <annotation>"`                   |
-| `is_stable`                    | OK    | `"Switcher stable: <annotation>"`                              |
-| transitional, within timeout   | WARN  | `"Switcher in transitional state: <annotation>"`               |
-| transitional, timeout exceeded | ERROR | `"Switcher transitional state too long (<N>ms): <annotation>"` |
+| Condition                           | Level | Summary message                                                                         |
+| ----------------------------------- | ----- | --------------------------------------------------------------------------------------- |
+| `nullopt` (no data received)        | WARN  | `"Startup not yet complete: awaiting switcher data"`                                    |
+| `is_faulted`, Autoware initializing | OK    | `"Switcher fault ignored: Autoware is initializing: <annotation>"`                      |
+| `is_faulted`                        | ERROR | `"Switcher fault: <annotation>"`                                                        |
+| `is_self_interrupted`               | WARN  | `"Self-interruption occurred: <annotation>"`                                            |
+| `is_stable`                         | OK    | `"Switcher stable: <annotation>"`                                                       |
+| transitional, Autoware initializing | OK    | `"Switcher transitional state timeout skipped: Autoware is initializing: <annotation>"` |
+| transitional, within timeout        | WARN  | `"Switcher in transitional state: <annotation>"`                                        |
+| transitional, timeout exceeded      | ERROR | `"Switcher transitional state too long (<N>ms): <annotation>"`                          |
+
+"Autoware initializing" means that `autoware_ready` is `nullopt` (the ready signal is not yet
+received) or `False`. Until Autoware finishes initializing, conditions that would be ERROR are
+reported as OK, so the switcher does not raise an error during startup.
 
 The transitional timeout threshold is `diag.transitional_timeout_milli` (ms).
 The timer starts when the switcher first enters the transitional state and resets on any non-transitional state.
+While Autoware is initializing the timer is not running, so it starts when Autoware becomes ready.
 
 **autoware_ready:**
 
