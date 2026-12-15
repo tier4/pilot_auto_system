@@ -35,6 +35,7 @@ static std::optional<Annotated<AutowareReady>> make_autoware_ready(AutowareReady
 
 static constexpr double kTimeout = 1000.0;  // ms
 static constexpr double kNow = 5000.0;      // arbitrary base time (ms)
+static const auto kReady = make_autoware_ready(AutowareReady::True);
 
 // ── nullopt ────────────────────────────────────────────────────────────────
 
@@ -66,7 +67,7 @@ TEST(DiagLogicTest, SelfInterrupted_IsWarn)
 TEST(DiagLogicTest, Faulted_IsError)
 {
   const auto r =
-    compute_switcher_level(make_switcher(false, false, true), kNow, std::nullopt, kTimeout);
+    compute_switcher_level(make_switcher(false, false, true), kNow, std::nullopt, kTimeout, kReady);
   EXPECT_EQ(r.level, DiagLevel::Error);
   EXPECT_FALSE(r.transitional_start_ms.has_value());
 }
@@ -76,8 +77,8 @@ TEST(DiagLogicTest, Faulted_IsError)
 TEST(DiagLogicTest, Transitional_FirstCall_StartsTimer)
 {
   // No prior start → timestamp should be initialized to now_ms
-  const auto r =
-    compute_switcher_level(make_switcher(false, false, false), kNow, std::nullopt, kTimeout);
+  const auto r = compute_switcher_level(
+    make_switcher(false, false, false), kNow, std::nullopt, kTimeout, kReady);
   EXPECT_EQ(r.level, DiagLevel::Warn);
   ASSERT_TRUE(r.transitional_start_ms.has_value());
   EXPECT_DOUBLE_EQ(*r.transitional_start_ms, kNow);
@@ -87,7 +88,8 @@ TEST(DiagLogicTest, Transitional_SubsequentCall_PreservesStartTime)
 {
   // Timer already started at kNow - 100ms; must not be reset
   const double start = kNow - 100.0;
-  const auto r = compute_switcher_level(make_switcher(false, false, false), kNow, start, kTimeout);
+  const auto r =
+    compute_switcher_level(make_switcher(false, false, false), kNow, start, kTimeout, kReady);
   EXPECT_EQ(r.level, DiagLevel::Warn);
   ASSERT_TRUE(r.transitional_start_ms.has_value());
   EXPECT_DOUBLE_EQ(*r.transitional_start_ms, start);
@@ -99,14 +101,16 @@ TEST(DiagLogicTest, Transitional_ExactlyAtTimeout_IsWarn)
 {
   // elapsed == timeout is NOT over the threshold (strict >)
   const double start = kNow - kTimeout;
-  const auto r = compute_switcher_level(make_switcher(false, false, false), kNow, start, kTimeout);
+  const auto r =
+    compute_switcher_level(make_switcher(false, false, false), kNow, start, kTimeout, kReady);
   EXPECT_EQ(r.level, DiagLevel::Warn);
 }
 
 TEST(DiagLogicTest, Transitional_JustOverTimeout_IsError)
 {
   const double start = kNow - kTimeout - 1.0;
-  const auto r = compute_switcher_level(make_switcher(false, false, false), kNow, start, kTimeout);
+  const auto r =
+    compute_switcher_level(make_switcher(false, false, false), kNow, start, kTimeout, kReady);
   EXPECT_EQ(r.level, DiagLevel::Error);
   ASSERT_TRUE(r.transitional_start_ms.has_value());
   EXPECT_DOUBLE_EQ(*r.transitional_start_ms, start);
@@ -120,6 +124,52 @@ TEST(DiagLogicTest, Transitional_JustOverTimeout_WithAutowareNotReady_IsOk)
     make_autoware_ready(AutowareReady::False));
   EXPECT_EQ(r.level, DiagLevel::Ok);
   EXPECT_FALSE(r.transitional_start_ms.has_value());
+}
+
+// ── Autoware initializing: ERROR is reported as OK ────────────────────────
+
+TEST(DiagLogicTest, Faulted_WithAutowareNotReady_IsOk)
+{
+  const auto r = compute_switcher_level(
+    make_switcher(false, false, true), kNow, std::nullopt, kTimeout,
+    make_autoware_ready(AutowareReady::False));
+  EXPECT_EQ(r.level, DiagLevel::Ok);
+  EXPECT_FALSE(r.transitional_start_ms.has_value());
+}
+
+TEST(DiagLogicTest, Faulted_BeforeAutowareReadySignal_IsOk)
+{
+  const auto r =
+    compute_switcher_level(make_switcher(false, false, true), kNow, std::nullopt, kTimeout);
+  EXPECT_EQ(r.level, DiagLevel::Ok);
+  EXPECT_FALSE(r.transitional_start_ms.has_value());
+}
+
+TEST(DiagLogicTest, Transitional_JustOverTimeout_BeforeAutowareReadySignal_IsOk)
+{
+  const double start = kNow - kTimeout - 1.0;
+  const auto r = compute_switcher_level(make_switcher(false, false, false), kNow, start, kTimeout);
+  EXPECT_EQ(r.level, DiagLevel::Ok);
+  EXPECT_FALSE(r.transitional_start_ms.has_value());
+}
+
+TEST(DiagLogicTest, Transitional_AfterAutowareReady_RestartsTimer)
+{
+  // The timer is cleared while initializing, so it restarts when Autoware becomes ready.
+  const auto r = compute_switcher_level(
+    make_switcher(false, false, false), kNow, std::nullopt, kTimeout, kReady);
+  EXPECT_EQ(r.level, DiagLevel::Warn);
+  ASSERT_TRUE(r.transitional_start_ms.has_value());
+  EXPECT_DOUBLE_EQ(*r.transitional_start_ms, kNow);
+}
+
+TEST(DiagLogicTest, SelfInterrupted_WithAutowareNotReady_IsWarn)
+{
+  // Only ERROR is suppressed while initializing; WARN is kept.
+  const auto r = compute_switcher_level(
+    make_switcher(false, true, false), kNow, std::nullopt, kTimeout,
+    make_autoware_ready(AutowareReady::False));
+  EXPECT_EQ(r.level, DiagLevel::Warn);
 }
 
 // ── Timer cleared on non-transitional state ────────────────────────────────
@@ -136,7 +186,7 @@ TEST(DiagLogicTest, StableAfterTransitional_ClearsTimer)
 TEST(DiagLogicTest, FaultedAfterTransitional_ClearsTimer)
 {
   const auto r =
-    compute_switcher_level(make_switcher(false, false, true), kNow, kNow - 500.0, kTimeout);
+    compute_switcher_level(make_switcher(false, false, true), kNow, kNow - 500.0, kTimeout, kReady);
   EXPECT_EQ(r.level, DiagLevel::Error);
   EXPECT_FALSE(r.transitional_start_ms.has_value());
 }
@@ -153,7 +203,8 @@ TEST(DiagLogicTest, StableMessage_ContainsAnnotation)
 TEST(DiagLogicTest, TimeoutMessage_ContainsElapsedMs)
 {
   const double start = kNow - 1500.0;
-  const auto r = compute_switcher_level(make_switcher(false, false, false), kNow, start, kTimeout);
+  const auto r =
+    compute_switcher_level(make_switcher(false, false, false), kNow, start, kTimeout, kReady);
   EXPECT_EQ(r.level, DiagLevel::Error);
   // message should contain elapsed time (1500ms)
   EXPECT_NE(r.message.find("1500"), std::string::npos);
