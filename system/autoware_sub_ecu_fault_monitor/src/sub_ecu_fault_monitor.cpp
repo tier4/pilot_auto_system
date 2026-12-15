@@ -30,6 +30,8 @@ JudgeParam load_param(autoware::agnocast_wrapper::Node & node)
   param.goal_distance_threshold = node.declare_parameter<double>("goal_distance_threshold");
   param.sub_ecu_timeout = node.declare_parameter<double>("sub_ecu_timeout");
   param.distance_timeout = node.declare_parameter<double>("distance_timeout");
+  param.max_travel_distance = node.declare_parameter<double>("max_travel_distance");
+  param.velocity_timeout = node.declare_parameter<double>("velocity_timeout");
   return param;
 }
 
@@ -73,6 +75,8 @@ SubEcuFaultMonitor::SubEcuFaultMonitor(const rclcpp::NodeOptions & options)
   sub_remaining_distance_ = create_subscription<Float64Stamped>(
     "~/input/remaining_distance", rclcpp::QoS(1),
     std::bind(&SubEcuFaultMonitor::on_remaining_distance, this, _1));
+  sub_velocity_ = create_subscription<VelocityReport>(
+    "~/input/velocity", rclcpp::QoS(10), std::bind(&SubEcuFaultMonitor::on_velocity, this, _1));
 
   timer_ = autoware::agnocast_wrapper::create_timer(
     this, get_clock(), rclcpp::Rate(rate).period(), std::bind(&SubEcuFaultMonitor::on_timer, this));
@@ -103,6 +107,12 @@ void SubEcuFaultMonitor::on_remaining_distance(const Float64Stamped & msg)
 {
   std::lock_guard<std::mutex> lock(mutex_);
   judge_.on_remaining_distance(now_sec(), msg.data);
+}
+
+void SubEcuFaultMonitor::on_velocity(const VelocityReport & msg)
+{
+  std::lock_guard<std::mutex> lock(mutex_);
+  judge_.on_velocity(now_sec(), msg.longitudinal_velocity);
 }
 
 void SubEcuFaultMonitor::on_timer()
