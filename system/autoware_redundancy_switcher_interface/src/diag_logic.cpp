@@ -28,18 +28,7 @@ SwitcherLevelResult compute_switcher_level(
 
   const auto & sw = *switcher;
 
-  // Until Autoware finishes initializing (the ready signal is not yet received or is False),
-  // conditions that would be ERROR are reported as OK.
-  const bool is_initializing =
-    !autoware_ready.has_value() || autoware_ready->value != AutowareReady::True;
-
   if (sw.value.is_faulted) {
-    if (is_initializing) {
-      return {
-        DiagLevel::Ok,
-        "Switcher fault ignored: Autoware is initializing: " + sw.annotation + " (OK)",
-        std::nullopt};
-    }
     return {DiagLevel::Error, "Switcher fault: " + sw.annotation + " (ERROR)", std::nullopt};
   }
   if (sw.value.is_self_interrupted) {
@@ -50,7 +39,11 @@ SwitcherLevelResult compute_switcher_level(
     return {DiagLevel::Ok, "Switcher stable: " + sw.annotation + " (OK)", std::nullopt};
   }
 
-  // Transitional state (startup or state change in progress)
+  // Transitional state (startup or state change in progress).
+  // Until Autoware finishes initializing (the ready signal is not yet received or is False), the
+  // transitional state is reported as OK however long it lasts.
+  const bool is_initializing =
+    !autoware_ready.has_value() || autoware_ready->value != AutowareReady::True;
   if (is_initializing) {
     return {
       DiagLevel::Ok,

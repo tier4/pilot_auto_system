@@ -126,24 +126,7 @@ TEST(DiagLogicTest, Transitional_JustOverTimeout_WithAutowareNotReady_IsOk)
   EXPECT_FALSE(r.transitional_start_ms.has_value());
 }
 
-// ── Autoware initializing: ERROR is reported as OK ────────────────────────
-
-TEST(DiagLogicTest, Faulted_WithAutowareNotReady_IsOk)
-{
-  const auto r = compute_switcher_level(
-    make_switcher(false, false, true), kNow, std::nullopt, kTimeout,
-    make_autoware_ready(AutowareReady::False));
-  EXPECT_EQ(r.level, DiagLevel::Ok);
-  EXPECT_FALSE(r.transitional_start_ms.has_value());
-}
-
-TEST(DiagLogicTest, Faulted_BeforeAutowareReadySignal_IsOk)
-{
-  const auto r =
-    compute_switcher_level(make_switcher(false, false, true), kNow, std::nullopt, kTimeout);
-  EXPECT_EQ(r.level, DiagLevel::Ok);
-  EXPECT_FALSE(r.transitional_start_ms.has_value());
-}
+// ── Autoware initializing: the transitional timeout is reported as OK ─────
 
 TEST(DiagLogicTest, Transitional_JustOverTimeout_BeforeAutowareReadySignal_IsOk)
 {
@@ -163,9 +146,25 @@ TEST(DiagLogicTest, Transitional_AfterAutowareReady_RestartsTimer)
   EXPECT_DOUBLE_EQ(*r.transitional_start_ms, kNow);
 }
 
+TEST(DiagLogicTest, Faulted_WithAutowareNotReady_IsError)
+{
+  // A switcher fault is reported as ERROR even while Autoware is initializing.
+  const auto r = compute_switcher_level(
+    make_switcher(false, false, true), kNow, std::nullopt, kTimeout,
+    make_autoware_ready(AutowareReady::False));
+  EXPECT_EQ(r.level, DiagLevel::Error);
+}
+
+TEST(DiagLogicTest, Faulted_BeforeAutowareReadySignal_IsError)
+{
+  const auto r =
+    compute_switcher_level(make_switcher(false, false, true), kNow, std::nullopt, kTimeout);
+  EXPECT_EQ(r.level, DiagLevel::Error);
+}
+
 TEST(DiagLogicTest, SelfInterrupted_WithAutowareNotReady_IsWarn)
 {
-  // Only ERROR is suppressed while initializing; WARN is kept.
+  // Only the transitional timeout is suppressed while initializing; WARN is kept.
   const auto r = compute_switcher_level(
     make_switcher(false, true, false), kNow, std::nullopt, kTimeout,
     make_autoware_ready(AutowareReady::False));

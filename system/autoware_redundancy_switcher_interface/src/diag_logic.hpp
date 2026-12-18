@@ -46,8 +46,8 @@ struct SwitcherLevelResult
 //                               Pass nullopt on first call or after a non-transitional state.
 // @param timeout_milli          Threshold (ms) after which transitional → ERROR.
 // @param autoware_ready         Autoware readiness. While it is nullopt or False (Autoware is
-//                               initializing), conditions that would be ERROR (fault, transitional
-//                               timeout) are reported as OK.
+//                               initializing), the transitional state is reported as OK, even
+//                               after the timeout.
 SwitcherLevelResult compute_switcher_level(
   const std::optional<Annotated<SwitcherSignals>> & switcher, double now_ms,
   std::optional<double> transitional_start_ms, double timeout_milli,
