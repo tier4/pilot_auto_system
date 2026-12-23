@@ -12,6 +12,16 @@ ament_auto_add_library(${PROJECT_NAME}_core SHARED
   src/service_divider_plugin_base.cpp
 )
 
+# Node component
+# Define it before the plugin library: ament_auto_add_library links every library defined
+# earlier in this package, and the node must not link the plugins. pluginlib has to load them
+# at runtime, or it cannot create them ("no factory exists") when the linker keeps unused
+# libraries (no --as-needed, as in cross toolchains).
+ament_auto_add_library(${PROJECT_NAME}_node_component SHARED
+  src/generic_service_divider_node.cpp
+)
+target_link_libraries(${PROJECT_NAME}_node_component ${PROJECT_NAME}_core)
+
 # Plugin library: concrete divider plugins
 ament_auto_add_library(${PROJECT_NAME}_plugins SHARED
   plugins/change_operation_mode_divider.cpp
@@ -24,12 +34,6 @@ ament_auto_add_library(${PROJECT_NAME}_plugins SHARED
   plugins/ekf_trigger_node_divider.cpp
 )
 target_link_libraries(${PROJECT_NAME}_plugins ${PROJECT_NAME}_core)
-
-# Node component
-ament_auto_add_library(${PROJECT_NAME}_node_component SHARED
-  src/generic_service_divider_node.cpp
-)
-target_link_libraries(${PROJECT_NAME}_node_component ${PROJECT_NAME}_core)
 
 autoware_agnocast_wrapper_register_node(${PROJECT_NAME}_node_component
   PLUGIN "generic_service_divider::GenericServiceDividerNode"
