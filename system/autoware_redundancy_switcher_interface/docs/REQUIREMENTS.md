@@ -107,10 +107,6 @@ The overall summary level is the worst level across all four fields.
 A transitional switcher state that persists longer than `diag.transitional_timeout_milli` (ms)
 shall be reported as ERROR.
 
-Until Autoware finishes initializing (Autoware readiness is `nullopt` or `False`), a transitional
-switcher state shall be reported as OK, even after `diag.transitional_timeout_milli`. The other
-conditions are reported unchanged.
-
 See [DESIGN.md Section 12](DESIGN.md#12-diagadapter--diagnostic-output) for the full level mapping and message format.
 
 ---

@@ -39,16 +39,10 @@ SwitcherLevelResult compute_switcher_level(
     return {DiagLevel::Ok, "Switcher stable: " + sw.annotation + " (OK)", std::nullopt};
   }
 
-  // Transitional state (startup or state change in progress).
-  // Until Autoware finishes initializing (the ready signal is not yet received or is False), the
-  // transitional state is reported as OK however long it lasts.
-  const bool is_initializing =
-    !autoware_ready.has_value() || autoware_ready->value != AutowareReady::True;
-  if (is_initializing) {
+  // Transitional state (startup or state change in progress)
+  if (autoware_ready.has_value() && autoware_ready->value == AutowareReady::False) {
     return {
-      DiagLevel::Ok,
-      "Switcher transitional state timeout skipped: Autoware is initializing: " + sw.annotation +
-        " (OK)",
+      DiagLevel::Ok, "Switcher transitional state timeout skipped: Autoware is not ready (OK)",
       std::nullopt};
   }
 
