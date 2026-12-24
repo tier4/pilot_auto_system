@@ -51,9 +51,11 @@ if(BUILD_TESTING)
   target_link_libraries(test_generic_service_divider
     ${PROJECT_NAME}_core
     ${PROJECT_NAME}_plugins
-    ${rclcpp_TARGETS}
-    ${pluginlib_TARGETS}
-    ${autoware_system_msgs_TARGETS}
+  )
+  ament_target_dependencies(test_generic_service_divider
+    rclcpp
+    pluginlib
+    autoware_system_msgs
   )
 endif()
 
